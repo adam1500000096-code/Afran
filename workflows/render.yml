@@ -1,0 +1,29 @@
+name: Render Story Video
+on:
+  push:
+    branches: [video-workflow]
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 18
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Generate free English voiceover
+        run: |
+          pip install edge-tts
+          edge-tts -f stories/story1.txt -v en-US-JennyNeural --write-media narration.mp3
+          mkdir -p public
+          mv narration.mp3 public/narration.mp3
+      - run: npm install
+      - run: npx remotion render Story out/story.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: story-video
+          path: out/story.mp4
