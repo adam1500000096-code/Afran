@@ -1,6 +1,6 @@
 import {AbsoluteFill, Audio, staticFile, useCurrentFrame,
         useVideoConfig, interpolate, spring} from 'remotion';
-import {story} from './stories/story1';
+import {story} from './stories/story2';
 
 export const storyDuration = () =>
   story.scenes.reduce((a, s) => a + s.duration * 30, 0);
@@ -26,6 +26,11 @@ export const StoryVideo = () => {
   const pop = spring({frame: local, fps, config: {damping: 12}});
   const emojiScale = interpolate(pop, [0, 1], [0.3, 1]);
 
+  // Strong attention hook: first scene text pulses
+  const hookPulse = current.emoji === "🤯"
+    ? 1 + Math.sin(frame / 4) * 0.05
+    : 1;
+
   return (
     <AbsoluteFill style={{
       background: `linear-gradient(160deg, ${current.bg[0]}, ${current.bg[1]})`,
@@ -34,7 +39,7 @@ export const StoryVideo = () => {
       {story.audio && <Audio src={staticFile(story.audio)} />}
 
       <div style={{
-        fontSize: 220, transform: `scale(${emojiScale})`,
+        fontSize: 220, transform: `scale(${emojiScale * hookPulse})`,
         marginBottom: 60, filter: 'drop-shadow(0 20px 30px rgba(0,0,0,0.4))'
       }}>{current.emoji}</div>
 
@@ -49,7 +54,7 @@ export const StoryVideo = () => {
       <div style={{
         position: 'absolute', bottom: 120, fontSize: 34,
         color: 'rgba(255,255,255,0.85)', fontFamily: 'Arial'
-      }}>📖 Story Time</div>
+      }}>🤔 Did You Know?</div>
     </AbsoluteFill>
   );
 };
