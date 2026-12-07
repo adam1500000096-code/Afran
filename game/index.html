@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conquest Front - Battlefield-style shooter</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000;
+    font-family: 'Trebuchet MS', Arial, sans-serif; color: #fff; user-select: none; }
+  canvas { display: block; }
+  .hidden { display: none !important; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud > * { position: fixed; }
+  .overlay { position: fixed; }
+  #labels { position: fixed; inset: 0; pointer-events: none; }
+  .plabel { position: absolute; transform: translate(-50%, -50%); font-size: 13px; font-weight: bold;
+    text-shadow: 0 1px 3px #000; white-space: nowrap; background: rgba(0,0,0,.35); padding: 2px 6px;
+    border-radius: 3px; border-left: 4px solid #ccc; }
+
+  #tickets { top: 12px; left: 50%; transform: translateX(-50%); width: min(720px, 94vw);
+    display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: center; }
+  .tk .num { font-size: 26px; font-weight: bold; text-shadow: 0 2px 4px #000; }
+  .tk .bar { height: 10px; background: rgba(0,0,0,.5); border-radius: 5px; overflow: hidden; margin-top: 4px; }
+  .tk .bar i { display: block; height: 100%; width: 100%; transition: width .2s; }
+  .tk.r { text-align: right; }
+  .tk.r .bar { transform: scaleX(-1); }
+  #clock { font-size: 22px; font-weight: bold; text-shadow: 0 2px 4px #000; text-align: center; }
+  #clock small { display: block; font-size: 12px; opacity: .8; }
+
+  #mini { top: 12px; left: 12px; width: 180px; height: 180px; border: 2px solid rgba(255,255,255,.6);
+    border-radius: 6px; background: rgba(0,0,0,.4); }
+
+  #killfeed { top: 210px; right: 12px; width: 300px; text-align: right; }
+  .kf { background: rgba(0,0,0,.45); padding: 4px 8px; margin-bottom: 4px; border-radius: 3px;
+    font-size: 14px; text-shadow: 0 1px 2px #000; }
+
+  #crosshair { top: 50%; left: 50%; width: 0; height: 0; }
+  #crosshair i { position: absolute; background: #fff; box-shadow: 0 0 2px #000; }
+  #crosshair i:nth-child(1) { width: 2px; height: 8px; left: -1px; top: -18px; }
+  #crosshair i:nth-child(2) { width: 2px; height: 8px; left: -1px; top: 10px; }
+  #crosshair i:nth-child(3) { width: 8px; height: 2px; top: -1px; left: -18px; }
+  #crosshair i:nth-child(4) { width: 8px; height: 2px; top: -1px; left: 10px; }
+  #hit { top: 50%; left: 50%; width: 0; height: 0; opacity: 0; transition: opacity .1s; }
+  #hit::before, #hit::after { content: ''; position: absolute; width: 26px; height: 3px; background: #ffdd55;
+    left: -13px; top: -1.5px; transform: rotate(45deg); }
+  #hit::after { transform: rotate(-45deg); }
+  #hit.head::before, #hit.head::after { background: #ff4d4d; }
+  #hurt { inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at center, rgba(255,0,0,0) 45%, rgba(200,0,0,.75) 100%); }
+
+  #bl { left: 12px; bottom: 12px; width: 260px; }
+  #hpbox { background: rgba(0,0,0,.45); padding: 8px 10px; border-radius: 6px; }
+  #hpbox .lbl { display: flex; justify-content: space-between; font-weight: bold; }
+  #hpbar { height: 14px; background: rgba(255,255,255,.2); border-radius: 4px; margin-top: 6px; overflow: hidden; }
+  #hpfill { height: 100%; width: 100%; background: linear-gradient(90deg,#22c55e,#86efac); transition: width .1s; }
+
+  #br { right: 12px; bottom: 12px; text-align: right; background: rgba(0,0,0,.45); padding: 8px 12px; border-radius: 6px; }
+  #weapon { font-size: 15px; opacity: .9; }
+  #ammo { font-size: 36px; font-weight: bold; text-shadow: 0 2px 4px #000; }
+  #reloadTxt { color: #facc15; font-weight: bold; height: 18px; }
+
+  #deathMsg { top: 40%; left: 50%; transform: translate(-50%,-50%); font-size: 24px; font-weight: bold;
+    text-align: center; background: rgba(0,0,0,.55); padding: 14px 22px; border-radius: 8px; }
+
+  #score { top: 50%; left: 50%; transform: translate(-50%,-50%); width: min(760px,94vw);
+    background: rgba(0,0,0,.78); padding: 16px 22px; border-radius: 10px; }
+  #score .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  #score h3 { margin: 4px 0 8px; }
+  #score table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  #score td, #score th { padding: 3px 6px; text-align: left; }
+  #score td.n, #score th.n { text-align: right; }
+  #score tr.me td { color: #facc15; font-weight: bold; }
+
+  .overlay { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(5,10,20,.72); text-align: center; padding: 20px; box-sizing: border-box; }
+  .overlay h1 { font-size: clamp(34px, 6vw, 68px); margin: 0 0 6px; letter-spacing: 3px; text-shadow: 0 4px 12px #000; }
+  .overlay h2 { font-weight: normal; opacity: .85; margin: 0 0 22px; }
+  .overlay p { max-width: 640px; line-height: 1.7; opacity: .9; }
+  .overlay kbd { background: #222; border: 1px solid #555; border-radius: 4px; padding: 1px 6px; font-family: monospace; }
+  .overlay button { margin-top: 22px; font-size: 22px; font-weight: bold; letter-spacing: 2px; padding: 14px 40px;
+    border: 0; border-radius: 6px; background: linear-gradient(180deg,#f59e0b,#b45309); color: #fff; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+  .overlay button:hover { filter: brightness(1.1); }
+  #endTitle.win { color: #60a5fa; } #endTitle.lose { color: #f87171; }
+</style>
+</head>
+<body>
+<div id="labels"></div>
+
+<div id="hud" class="hidden">
+  <div id="tickets">
+    <div class="tk"><div class="num" id="tkUS" style="color:#60a5fa">300</div>
+      <div class="bar"><i id="barUS" style="background:#3b82f6"></i></div></div>
+    <div id="clock">00:00<small>MATCH TIME</small></div>
+    <div class="tk r"><div class="num" id="tkEN" style="color:#f87171">300</div>
+      <div class="bar"><i id="barEN" style="background:#dc2626"></i></div></div>
+  </div>
+  <canvas id="mini" width="180" height="180"></canvas>
+  <div id="killfeed"></div>
+  <div id="crosshair"><i></i><i></i><i></i><i></i></div>
+  <div id="hit"></div>
+  <div id="hurt" style="position:fixed"></div>
+  <div id="hpbox" style="position:fixed;left:12px;bottom:12px;width:260px;box-sizing:border-box">
+    <div class="lbl"><span>HEALTH</span><span id="hpv">100</span></div>
+    <div id="hpbar"><div id="hpfill"></div></div>
+  </div>
+  <div id="br">
+    <div id="weapon">Assault Rifle</div>
+    <div id="ammo">30 / 30</div>
+    <div id="reloadTxt"></div>
+  </div>
+  <div id="deathMsg" class="hidden"></div>
+  <div id="score" class="hidden"></div>
+</div>
+
+<div id="start" class="overlay">
+  <h1>CONQUEST FRONT</h1>
+  <h2>Battlefield-style team shooter · capture the flags, bleed the enemy tickets</h2>
+  <p>
+    <kbd>W A S D</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Space</kbd> jump · <kbd>Mouse</kbd> look<br>
+    <kbd>Left click</kbd> fire · <kbd>Right click</kbd> aim down sights · <kbd>R</kbd> reload<br>
+    <kbd>1</kbd> / <kbd>2</kbd> switch weapon · <kbd>Tab</kbd> scoreboard · <kbd>Esc</kbd> pause<br><br>
+    Stand inside a flag's circle to capture it. Hold more flags than the enemy to make their tickets bleed.
+    Each death costs your team a ticket. Run the enemy out of tickets to win.
+  </p>
+  <button id="startBtn">DEPLOY</button>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <h1>PAUSED</h1>
+  <button id="resumeBtn">RESUME</button>
+</div>
+
+<div id="end" class="overlay hidden">
+  <h1 id="endTitle">VICTORY</h1>
+  <p id="endStats"></p>
+  <button id="againBtn">PLAY AGAIN</button>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
